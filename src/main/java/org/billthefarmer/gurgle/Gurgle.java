@@ -97,6 +97,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -123,6 +124,7 @@ public class Gurgle extends Activity
     public static final String LANG = "lang";
     public static final String AUTO = "auto";
     public static final String WORD = "word";
+    public static final String COUNT = "count";
     public static final String FIRST = "first";
     public static final String SOLVED = "solved";
     public static final String LETTER = "letter";
@@ -132,8 +134,7 @@ public class Gurgle extends Activity
     public static final String EXTRA_TO = "to";
     public static final String EXTRA_FROM = "from";
     public static final String KEY_COLOURS = "keyColours";
-    public static final String GURGLE_IMAGE = "Gurgle.png";
-    public static final String CODE_IMAGE = "Code.png";
+    public static final String DOT_PNG = ".png";
     public static final String IMAGE_PNG = "image/png";
     public static final String IMAGE_JPG = "image/jpg";
     public static final String IMAGE_WILD = "image/*";
@@ -141,6 +142,7 @@ public class Gurgle extends Activity
     public static final String PREF_FIRST = "pref_first";
     public static final String PREF_THEME = "pref_theme";
     public static final String PREF_WRONG = "pref_wrong";
+    public static final String PREF_LEAST = "pref_least";
     public static final String PREF_CONF = "pref_conf";
     public static final String PREF_CONT = "pref_cont";
     public static final String PREF_CORR = "pref_corr";
@@ -235,6 +237,8 @@ public class Gurgle extends Activity
     private int contains;
     private int correct;
     private int letter;
+    private int count;
+    private int least;
     private int theme;
     private int wrong;
     private int dict;
@@ -317,6 +321,7 @@ public class Gurgle extends Activity
         swap = preferences.getBoolean(PREF_SWAP, false);
         auto = preferences.getBoolean(PREF_AUTO, false);
         theme = preferences.getInt(PREF_THEME, DARK);
+        least = preferences.getInt(PREF_LEAST, Integer.MAX_VALUE);
         use = preferences.getBoolean(PREF_USE, false);
         wrong = preferences.getInt(PREF_WRONG, getColour(GREY));
 
@@ -526,6 +531,7 @@ public class Gurgle extends Activity
             auto = savedInstanceState.getBoolean(AUTO);
             word = savedInstanceState.getString(WORD);
             first = savedInstanceState.getString(FIRST);
+            count = savedInstanceState.getInt(COUNT);
             letter = savedInstanceState.getInt(LETTER);
             solved = savedInstanceState.getBoolean(SOLVED);
             locked = savedInstanceState.getBooleanArray(LOCKED);
@@ -606,6 +612,7 @@ public class Gurgle extends Activity
         locked = new boolean[SIZE];
         solved = false;
         letter = 0;
+        count = 1;
         row = 0;
     }
 
@@ -618,6 +625,7 @@ public class Gurgle extends Activity
         row = savedInstanceState.getInt(ROW);
         auto = savedInstanceState.getBoolean(AUTO);
         word = savedInstanceState.getString(WORD);
+        count = savedInstanceState.getInt(COUNT);
         letter = savedInstanceState.getInt(LETTER);
         solved = savedInstanceState.getBoolean(SOLVED);
         locked = savedInstanceState.getBooleanArray(LOCKED);
@@ -669,6 +677,7 @@ public class Gurgle extends Activity
         editor.putInt(PREF_LANG, language);
         editor.putInt(PREF_THEME, theme);
         editor.putInt(PREF_WRONG, wrong);
+        editor.putInt(PREF_LEAST, least);
         editor.putString(PREF_FIRST, first);
         editor.putBoolean(PREF_CONF, confetti);
         editor.putBoolean(PREF_FARE, fanfare);
@@ -689,6 +698,7 @@ public class Gurgle extends Activity
         outState.putBoolean(AUTO, auto);
         outState.putString(WORD, word);
         outState.putString(FIRST, first);
+        outState.putInt(COUNT, count);
         outState.putInt(LETTER, letter);
         outState.putBoolean(SOLVED, solved);
         outState.putBooleanArray(LOCKED, locked);
@@ -993,7 +1003,8 @@ public class Gurgle extends Activity
         if (requestCode == REQUEST_IMAGE && resultCode == RESULT_OK)
         {
             Bitmap bitmap = data.getParcelableExtra(DATA);
-            decodeImage(bitmap);
+            if (decodeImage(bitmap) && row == 0 && letter == 0)
+                refresh();
         }
     }
 
@@ -1308,7 +1319,10 @@ public class Gurgle extends Activity
             if (confetti)
                 konfettiView.start(party);
 
-            showToast(R.string.congratulations, word);
+            if (count < least)
+                least = count;
+
+            showToast(R.string.congratulations, word, count, least);
             solved = true;
         }
 
@@ -1380,6 +1394,9 @@ public class Gurgle extends Activity
         letter = 0;
         locked = new boolean[SIZE];
 
+        if (!solved)
+            count++;
+
         if (row < ROWS - 1)
             row++;
 
@@ -1416,6 +1433,22 @@ public class Gurgle extends Activity
 
             if (!locked[letter])
                 display[row][letter].setText("");
+        }
+
+        else
+        {
+            StringBuilder guess = new StringBuilder();
+            for (TextView t: display[row])
+                guess.append(t.getText());
+
+            if (guess.length() == display[row].length)
+            {
+                letter = guess.length();
+                while (letter > 0 && locked[--letter]);
+
+                if (!locked[letter])
+                    display[row][letter].setText("");
+            }
         }
     }
 
@@ -1481,11 +1514,14 @@ public class Gurgle extends Activity
         intent.setType(IMAGE_PNG);
 
         View root = findViewById(android.R.id.content).getRootView();
-        root.setDrawingCacheEnabled(true);
-        Bitmap bitmap = Bitmap.createBitmap(root.getDrawingCache());
-        root.setDrawingCacheEnabled(false);
+        int w = root.getWidth();
+        int h = root.getHeight();
+        Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        root.draw(canvas);
 
-        File image = new File(getCacheDir(), GURGLE_IMAGE);
+        String name = UUID.randomUUID().toString() + DOT_PNG;
+        File image = new File(getCacheDir(), name);
         try (BufferedOutputStream out = new
              BufferedOutputStream(new FileOutputStream(image)))
         {
@@ -1633,7 +1669,8 @@ public class Gurgle extends Activity
         intent.setType(IMAGE_PNG);
 
         Bitmap bitmap = getBitmap(s, BITMAP_SCALE);
-        File image = new File(getCacheDir(), CODE_IMAGE);
+        String name = UUID.randomUUID().toString() + DOT_PNG;
+        File image = new File(getCacheDir(), name);
         try (BufferedOutputStream out = new
              BufferedOutputStream(new FileOutputStream(image)))
         {
@@ -2246,6 +2283,12 @@ public class Gurgle extends Activity
         if (matcher.find())
             spannable.replace(matcher.start(), matcher.end(),
                               dateFormat.format(BuildConfig.BUILT));
+
+        pattern = Pattern.compile("%d");
+        matcher = pattern.matcher(spannable);
+        if (matcher.find())
+            spannable.replace(matcher.start(), matcher.end(),
+                              Integer.toString(least));
         builder.setMessage(spannable);
 
         // Add the buttons
@@ -2277,17 +2320,10 @@ public class Gurgle extends Activity
     }
 
     // showToast
-    private void showToast(int key, String s)
+    private void showToast(int key, Object... args)
     {
         String format = getString(key);
-        String text = String.format(format, s);
-        showToast(text);
-    }
-
-    // showToast
-    private void showToast(int key)
-    {
-        String text = getString(key);
+        String text = String.format(Locale.getDefault(), format, args);
         showToast(text);
     }
 

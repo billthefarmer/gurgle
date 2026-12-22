@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="MissingTranslation">
 
   <string name="appName">Gurgle</string>
   <string name="help">Help</string>
@@ -62,8 +65,9 @@
   <string name="newCode">New code set</string>
   <string name="notRecognised">Code not recognised</string>
 
-  <string name="congratulations">
-    Congratulations! You have guessed %s correctly
+  <string name="congratulations" formatted="false">
+    Congratulations! You have guessed %s correctly,
+    Score %d, best score %d
   </string>
 
   <string name="version" formatted="false"><a
@@ -78,7 +82,7 @@
   href="http://www.lexique.org">Lexique</a>\nGreek language and keyboard from <a
   href="https://github.com/ManosMrgk">ManosMrgk</a>\nConfetti from <a
   href="https://github.com/DanielMartinus/Konfetti">Konfetti</a>\n\nLicence <a
-  href="https://www.gnu.org/licenses/gpl.txt">GNU GPLv3</a>
+  href="https://www.gnu.org/licenses/gpl.txt">GNU GPLv3</a>\n\nBest score %d
   </string>
 
 </resources>
